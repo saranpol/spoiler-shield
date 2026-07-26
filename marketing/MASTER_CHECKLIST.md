@@ -2,22 +2,13 @@
 
 สิ่งที่คนกดได้เอง. ฉันทำให้ไม่ได้ทั้งหมด แต่ทุก copy พร้อม paste แล้ว
 
+## ✅ DONE — 27 ก.ค. 2026
+
+- [x] **Merge v3.2.0 → main + GitHub Pages deploy** — uninstall.html ขึ้น 200 แล้ว
+- [x] **Upload v3.2.0 zip + submit for review** — Status: Pending review (auto-publish หลังผ่าน)
+- [x] **Update store listing** — Description ใหม่ (แก้ข้อความเก่าที่บอกว่า football ฟรีตลอดไป), activeTab justification, Homepage/Support URL
+
 ## 🔴 TODAY — Must do before anything else
-
-- [ ] **Merge v3.2.0 branch → main ก่อน แล้วรอ GitHub Pages deploy**
-  - เช็คว่า `https://saranpol.github.io/spoiler-shield/uninstall.html` ขึ้น 200 ก่อนค่อย submit store
-  - (extension ตั้ง uninstall URL ชี้ไปหน้านี้ — ถ้า 404 = เสีย exit feedback ฟรีๆ)
-
-- [ ] **Upload v3.2.0 zip** to Chrome Web Store
-  - ไฟล์: `/Users/saranpol/POL/spoiler-shield/spoiler-shield.zip` (สร้างใหม่จาก v3.2.0 — Conversion Update)
-  - [Dashboard](https://chrome.google.com/webstore/devconsole) → Spoiler Shield → Package → Upload new package
-  - Submit for review (1-3 days)
-  - v3.2.0 เพิ่ม: welcome page, trial-expired pitch page, thanks+review page, per-site pause, countdown badge, uninstall feedback page
-
-- [ ] **Update store listing**
-  - Copy ใหม่จาก `STORE_LISTING.md`
-  - เปลี่ยน Description ในหน้า Store Listing
-  - เพิ่ม "What's new" note
 
 - [ ] **ตรวจ ExtensionPay dashboard**
   - [extensionpay.com](https://extensionpay.com/extensions)
