@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>How to Stop Google From Showing Sports Scores in Search</title>
+<meta name="description" content="Google shows a live score widget before you finish reading your own query — and there is no setting to disable it. Here is what actually works instead.">
+<link rel="canonical" href="https://saranpol.github.io/spoiler-shield/guides/stop-google-sports-scores.html">
+<meta property="og:title" content="How to Stop Google From Showing Sports Scores">
+<meta property="og:description" content="There is no setting. Here is what works instead.">
+<meta property="og:type" content="article">
+<meta property="og:url" content="https://saranpol.github.io/spoiler-shield/guides/stop-google-sports-scores.html">
+<meta property="og:image" content="https://saranpol.github.io/spoiler-shield/icon256.png">
+<meta name="twitter:card" content="summary">
+<link rel="icon" type="image/png" href="../icon128.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;500;700&family=Special+Elite&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="guide.css">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "Article",
+  "headline": "How to Stop Google From Showing Sports Scores in Search",
+  "description": "Google shows a live score widget before you finish reading your own query — and there is no setting to disable it. Here is what actually works instead.",
+  "author": { "@type": "Person", "name": "saran.pol" },
+  "publisher": { "@type": "Organization", "name": "Spoiler Shield" },
+  "datePublished": "2026-07-27",
+  "mainEntityOfPage": "https://saranpol.github.io/spoiler-shield/guides/stop-google-sports-scores.html"
+}
+</script>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="../">Spoiler<span>Shield</span></a>
+    <nav>
+      <a href="./">Guides</a>
+      <a href="../">Extension</a>
+    </nav>
+  </div>
+</header>
+
+<div class="wrap">
+
+  <div class="meta-bar">
+    <span>FIELD MANUAL 03</span>
+    <span>SUBJECT: GOOGLE SEARCH</span>
+    <span>READ TIME: 4 MIN</span>
+  </div>
+
+  <h1>How to stop Google showing <span class="accent">sports scores</span></h1>
+
+  <p class="standfirst">Search a team name and Google puts the live score at the very top, in bold,
+    before any result you asked for. <strong>There is no setting to turn this off — so the answer is
+    either avoidance or interception.</strong></p>
+
+  <article>
+
+    <p>Let us be direct about the thing every other article dances around: Google does not provide a
+      preference, a toggle, or a Search Labs option to disable sports widgets. Not in Search settings,
+      not in your Google Account, not in SafeSearch. People have asked for over a decade.</p>
+
+    <p>So the realistic options are avoidance techniques (which reduce exposure) and interception
+      (which removes it). Both are covered below.</p>
+
+    <h2>Avoidance: reduce what triggers the widget</h2>
+
+    <h3>Never type a team name</h3>
+    <p>The widget triggers on entity recognition. Searching "premier league" or a club name is a
+      guaranteed spoiler. If you need the kick-off time, search the broadcaster instead —
+      "sky sports schedule" rather than "arsenal match time".</p>
+
+    <h3>Kill autocomplete suggestions</h3>
+    <p>Autocomplete actively suggests "vs" queries and score-related phrasings, which are themselves
+      spoilers before you press Enter. Turn it off:</p>
+    <ol>
+      <li>Go to <strong>Search settings</strong> (the gear icon on any results page, or
+        google.com/preferences).</li>
+      <li>Find <strong>Autocomplete with trending searches</strong>.</li>
+      <li>Select <strong>Do not show popular searches</strong>.</li>
+    </ol>
+    <p>This does not stop the widget, but it stops the suggestion dropdown from spoiling you mid-typing.</p>
+
+    <h3>Use a different search engine while you are behind</h3>
+    <p>DuckDuckGo and Brave Search show sports results too, but they are less aggressive and easier to
+      scroll past. Neither is a true fix.</p>
+
+    <h3>Search inside the site, not on Google</h3>
+    <p>If you want a specific article, go to the publisher and use their search box. You skip Google
+      entirely — though you then face the publisher's own headlines.</p>
+
+    <h2>Interception: block the widget before it renders</h2>
+
+    <p>Because there is no setting, the only complete solution is something that modifies the page
+      before you read it. Two approaches exist:</p>
+
+    <h3>Content blockers with custom rules</h3>
+    <p>uBlock Origin can hide Google's sports widget with a cosmetic filter targeting its container
+      element. This works until Google changes its class names, which happens often — and the rule
+      hides the whole block, including things you might want.</p>
+
+    <p>It also only covers Google. Your search result snippets, the news carousel, and every site you
+      click through to remain unprotected.</p>
+
+    <h3>Purpose-built spoiler extensions</h3>
+    <p>A spoiler-blocking extension takes a different approach: instead of targeting one widget by
+      CSS selector, it reads text as the page loads and masks anything shaped like a result — score
+      patterns such as "3-1" or "2:0", outcome words in multiple languages, and images adjacent to
+      sports text.</p>
+
+    <p>The advantage is that it does not break when Google reshuffles its markup, and the same logic
+      covers every other site in the same pass. The trade-off is occasional false positives, so a
+      good one lets you click to reveal and pause per-site.</p>
+
+    <div class="callout">
+      <span class="tag">Why this matters more than it sounds</span>
+      <p>Search is the channel people underestimate. You can mute every account, disable every
+        notification and avoid every homepage — and then get spoiled by looking up what time the
+        match starts. It is the one route that survives an otherwise perfect routine.</p>
+    </div>
+
+    <div class="cta">
+      <h3>Search without seeing the score</h3>
+      <p>Spoiler Shield masks Google's score widget and result snippets automatically, along with
+        YouTube, Reddit, news sites and everywhere else.</p>
+      <a class="btn" href="https://chromewebstore.google.com/detail/spoiler-shield/ndenomgckldachhdmfpgopjggoekgbgh" target="_blank" rel="noopener">Install free for 14 days</a>
+      <span class="fineprint">Then $4.99 once. No subscription. Everything runs locally.</span>
+    </div>
+
+    <h2>Quick reference</h2>
+
+    <div class="table-scroll">
+      <table class="verdict">
+        <tr>
+          <th>Approach</th>
+          <th>Covers Google widget</th>
+          <th>Covers other sites</th>
+        </tr>
+        <tr>
+          <td>Google settings</td>
+          <td class="no">No — none exists</td>
+          <td class="no">No</td>
+        </tr>
+        <tr>
+          <td>Avoid team-name queries</td>
+          <td class="yes">Mostly</td>
+          <td class="no">No</td>
+        </tr>
+        <tr>
+          <td>uBlock custom filter</td>
+          <td class="yes">Yes, until markup changes</td>
+          <td class="no">No</td>
+        </tr>
+        <tr>
+          <td>Spoiler extension</td>
+          <td class="yes">Yes</td>
+          <td class="yes">Yes</td>
+        </tr>
+      </table>
+    </div>
+
+    <p>If you only fix one channel, fix this one — then read the
+      <a href="avoid-football-spoilers.html">full guide</a> for the rest.</p>
+
+  </article>
+
+  <div class="related">
+    <h2>Related guides</h2>
+    <a href="avoid-football-spoilers.html">How to avoid football spoilers online
+      <span>Every channel a scoreline reaches you through</span></a>
+    <a href="hide-scores-youtube.html">How to hide sports scores on YouTube
+      <span>Thumbnails, titles, hover previews, and recommendations</span></a>
+    <a href="avoid-nba-nfl-spoilers.html">How to avoid NBA and NFL spoilers
+      <span>Watching American sports from another timezone</span></a>
+  </div>
+
+</div>
+
+<footer>
+  <div class="wrap">
+    <span>Spoiler Shield — a browser extension for people who watch sports on delay.</span>
+    <a href="../">Home</a>
+    <a href="./">All guides</a>
+    <a href="https://github.com/saranpol/spoiler-shield" target="_blank" rel="noopener">GitHub</a>
+    <a href="../privacy.html">Privacy</a>
+  </div>
+</footer>
+
+</body>
+</html>
