@@ -28,7 +28,7 @@ The extension stores the following data locally on your device using Chrome's bu
 
 ## Third-Party Services
 
-- **ExtensionPay / Stripe** — used for payment processing only. Stripe's privacy policy applies to payment transactions: https://stripe.com/privacy
+- **ExtensionPay / Stripe** — used for payment processing and to check whether your copy is paid (so a purchase can be restored on another computer). If you use "Restore purchase", you type the email you paid with on ExtensionPay's own page and they email you a sign-in link; Spoiler Shield itself never sees or stores that email. Stripe's privacy policy applies to payment transactions: https://stripe.com/privacy
 
 ## Permissions
 
