@@ -421,3 +421,28 @@ kbd {
   color: #71717A;
   text-decoration: underline;
 }
+
+/* Restore purchase (paid on another computer / reinstalled) */
+.restore-row {
+  margin: 6px 0 2px;
+  text-align: center;
+}
+.restore-btn {
+  background: none;
+  border: none;
+  padding: 4px 6px;
+  font: inherit;
+  font-size: 12px;
+  color: #6b7280;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+.restore-btn:hover { color: #111827; }
+.restore-hint {
+  margin: 4px 0 0;
+  text-wrap: balance;
+  font-size: 11px;
+  line-height: 1.4;
+  color: #6b7280;
+}

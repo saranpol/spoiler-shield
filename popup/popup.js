@@ -16,6 +16,8 @@ document.addEventListener('DOMContentLoaded', async () => {
   const siteHostEl = document.getElementById('siteHost');
   const siteBtn = document.getElementById('siteBtn');
   const shortcutHint = document.getElementById('shortcutHint');
+  const restoreRow = document.getElementById('restoreRow');
+  const restoreBtn = document.getElementById('restoreBtn');
 
   const TRIAL_DAYS = 14;
 
@@ -50,6 +52,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     paidBadge.style.display = 'none';
     upgradeBtn.style.display = 'none';
     keepBtn.style.display = 'none';
+    restoreRow.style.display = 'none';
     tierBanner.style.display = 'none';
     trialProgress.style.display = 'none';
     keepBtn.classList.remove('urgent');
@@ -75,6 +78,8 @@ document.addEventListener('DOMContentLoaded', async () => {
       trialBar.style.width = pct + '%';
       // Subtle "keep it" button — can pay anytime
       keepBtn.style.display = 'block';
+      // Paid on another computer / reinstalled — restore instead of paying again
+      restoreRow.style.display = 'block';
       // Last 3 days: turn up the urgency
       if (days <= 3) {
         tierDays.classList.add('urgent');
@@ -91,6 +96,7 @@ document.addEventListener('DOMContentLoaded', async () => {
       tierLabel.textContent = 'Trial Ended';
       tierDays.textContent = 'Upgrade to continue';
       upgradeBtn.style.display = 'block';
+      restoreRow.style.display = 'block';
       // Force toggle off — but leave it clickable: the change handler
       // intercepts the click and opens the payment page (upgrade nudge)
       toggle.checked = false;
@@ -114,12 +120,50 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
   }
 
+  // Ask the background worker to re-check this install with ExtensionPay.
+  // Resolves to the fresh tier, or null when the check couldn't run (offline).
+  function recheckLicense() {
+    return new Promise((resolve) => {
+      let settled = false;
+      const finish = (t) => { if (!settled) { settled = true; resolve(t); } };
+      setTimeout(() => finish(null), 8000);
+      try {
+        Promise.resolve(chrome.runtime.sendMessage({ type: 'ss-recheck-license' }))
+          .then((resp) => finish(resp && resp.tier ? resp.tier : null), () => finish(null));
+      } catch (e) {
+        finish(null);
+      }
+    });
+  }
+
+  async function reloadState() {
+    const s = await chrome.storage.local.get(['enabled', 'tier']);
+    enabled = s.enabled !== false;
+    tier = s.tier || 'trial';
+    updateUI();
+  }
+
+  // Pay buttons: re-check first. An install that is already paid (bought on
+  // another computer, synced key, finished an email restore) gets unlocked
+  // here instead of being sent to the Stripe billing page.
+  async function payOrUnlock(btn) {
+    if (btn.disabled) return;
+    btn.disabled = true;
+    const label = btn.textContent;
+    if (btn !== toggle) btn.textContent = 'Checking…';
+    const fresh = await recheckLicense();
+    btn.disabled = false;
+    if (btn !== toggle) btn.textContent = label;
+    if (fresh === 'pro') { await reloadState(); return; }
+    const extpay = ExtPay('spoiler-shield');
+    extpay.openPaymentPage();
+  }
+
   toggle.addEventListener('change', () => {
     // Block enabling if trial expired
     if (tier === 'free' && toggle.checked) {
       toggle.checked = false;
-      const extpay = ExtPay('spoiler-shield');
-      extpay.openPaymentPage();
+      payOrUnlock(toggle);
       return;
     }
     enabled = toggle.checked;
@@ -138,15 +182,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     updateUI();
   });
 
-  upgradeBtn.addEventListener('click', () => {
+  upgradeBtn.addEventListener('click', () => payOrUnlock(upgradeBtn));
+  keepBtn.addEventListener('click', () => payOrUnlock(keepBtn));
+
+  restoreBtn.addEventListener('click', () => {
+    // ExtensionPay login: emails a sign-in link to the address that paid.
+    // Nothing unlocks until that link is clicked. Clicked in this browser →
+    // its success page pings the worker; clicked anywhere else → the next
+    // popup open re-checks (below). (Opening the login window closes this popup.)
     const extpay = ExtPay('spoiler-shield');
-    extpay.openPaymentPage();
+    extpay.openLoginPage();
   });
 
-  keepBtn.addEventListener('click', () => {
-    const extpay = ExtPay('spoiler-shield');
-    extpay.openPaymentPage();
+  // Tier can change while the popup is open (restore finished, sync arrived)
+  chrome.storage.onChanged.addListener((changes, area) => {
+    if (area === 'local' && (changes.tier || changes.enabled)) reloadState();
   });
 
   updateUI();
+
+  // Cached tier is shown instantly; then confirm with the server so a buyer on
+  // a second computer never sees "Free Trial" for longer than one round trip.
+  if (tier !== 'pro') {
+    recheckLicense().then((fresh) => { if (fresh && fresh !== tier) reloadState(); });
+  }
 });

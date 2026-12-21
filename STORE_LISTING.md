@@ -43,6 +43,14 @@ Found a spoiler that got through? Report it and we'll patch it fast.
 ## Category
 Productivity
 
+## What's new — v3.3.0
+• NEW: "Already paid? Restore purchase" — bought on another computer or reinstalled? Unlock with the email you paid with, no second payment
+• Paid on one computer and your browser syncs? The popup now notices right away instead of showing the trial
+• Fixed: setting up a new computer can no longer reset the paid status on your other one
+• Fixed: a paid unlock arriving on a computer whose trial had ended now turns protection back on
+• Fixed: scores in the browser tab title (e.g. "Team A 3-3 Team B - YouTube") are now hidden too
+• Fixed: titles a site rewrites after the page loads (like the YouTube video title) are hidden again instead of slipping through
+
 ## What's new — v3.2.0
 • NEW: Pause Spoiler Shield on a single site straight from the popup
 • NEW: Onboarding page after install — see the shield working in under a minute

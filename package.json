@@ -4,7 +4,8 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "test": "node test-detection.js"
+    "test": "node test-detection.js && node test-license.js",
+    "test:e2e": "node tests/e2e-license.mjs"
   },
   "repository": {
     "type": "git",

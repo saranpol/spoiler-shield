@@ -10,6 +10,10 @@
   // Normalized so www.espn.com and espn.com are the same site (popup stores it normalized)
   const SITE_HOST = location.hostname.replace(/^www\./, '');
   let processed = new WeakSet();
+  // text an element had when we last decided on it (re-check if the site rewrites it)
+  let decidedText = new WeakMap();
+  // text node → the value we last wrote into it (tells our own edits from the site's)
+  let written = new WeakMap();
   let originals = new Map(); // TextNode → original nodeValue
 
   function isActive() { return enabled && !siteDisabled; }
@@ -347,7 +351,11 @@
     }
 
     if (changed) {
-      originals.set(textNode, orig);
+      // Keep the page's real text as the restore value: if this node still holds
+      // what WE wrote last time (a re-check of an element we already masked),
+      // don't overwrite the true original with half-masked text
+      if (!originals.has(textNode) || written.get(textNode) !== orig) originals.set(textNode, orig);
+      written.set(textNode, text);
       textNode.nodeValue = text;
     }
     return changed;
@@ -515,10 +523,41 @@
     });
   }
 
+  // --- Browser tab title ---
+  // YouTube (and most news sites) put the full headline in <title>, so the tab
+  // strip showed "Roma-Juventus 3-3 | Highlights - YouTube" even with the page
+  // masked (GitHub issue #1). Run it through the same decision as page text.
+  let maskedTitle = null;   // what we last wrote
+  let originalTitle = null; // what the page had before we wrote it
+
+  function shieldDocTitle() {
+    const current = document.title;
+    if (!current || current === maskedTitle) return;
+    const tn = document.createTextNode(current);
+    const holder = document.createElement('span');
+    holder.appendChild(tn);
+    if (shieldElement(holder) !== 'full') return;
+    const masked = holder.textContent;
+    if (masked === current) return;
+    originalTitle = current;
+    maskedTitle = masked;
+    document.title = masked;
+  }
+
+  function unshieldDocTitle() {
+    if (maskedTitle !== null && document.title === maskedTitle && originalTitle !== null) {
+      document.title = originalTitle;
+    }
+    maskedTitle = null;
+    originalTitle = null;
+  }
+
   // --- Main scan ---
 
   function scan() {
     if (!isActive() || !document.body) return;
+
+    shieldDocTitle();
 
     // 1. Google score widgets — blur entirely
     document.querySelectorAll(
@@ -568,8 +607,15 @@
       'h1, h2, h3, h4, h5, h6, a, p, span, td, li, ' +
       'yt-formatted-string, [id*="title"], [class*="title"], [class*="text"]'
     ).forEach(el => {
-      if (el.hasAttribute('data-ss')) return;
       if (el.children.length > 5) return;
+      if (el.hasAttribute('data-ss')) {
+        // Already decided — unless the site rewrote the text since (YouTube
+        // re-renders the watch-page title in place when playback starts, which
+        // brought the score back on an element we'd marked done: issue #1)
+        if (decidedText.get(el) === undefined || decidedText.get(el) === (el.textContent || '').trim()) return;
+        processed.delete(el);
+        el.removeAttribute('data-ss');
+      }
       // Never touch elements inside the video player — EXCEPT end screen cards
       const inPlayer = el.closest('#movie_player, #player, ytd-player, #player-container');
       if (inPlayer && !el.closest('.ytp-endscreen-content, .ytp-ce-element, .ytp-autonav-endscreen-upnext-container, .ytp-autonav-endscreen')) return;
@@ -578,6 +624,7 @@
       if (!text || text.length < 3 || text.length > 1000) return;
 
       const result = shieldElement(el);
+      decidedText.set(el, (el.textContent || '').trim());
 
       if (result) {
         // Both 'full' and 'blur' → blur the thumbnail
@@ -589,6 +636,9 @@
           // (catches description, metadata, etc. that might contain scores/outcomes)
           if (result === 'full') forceMaskContainer(container);
         }
+        // our own masking just changed the text — record it so the next scan
+        // doesn't mistake it for a site rewrite
+        decidedText.set(el, (el.textContent || '').trim());
       } else {
         el.setAttribute('data-ss', '0');
       }
@@ -609,6 +659,8 @@
     document.querySelectorAll('.spoiler-shield-badge').forEach(el => el.remove());
     document.querySelectorAll('[data-ss]').forEach(el => el.removeAttribute('data-ss'));
     processed = new WeakSet();
+    decidedText = new WeakMap();
+    unshieldDocTitle();
   }
 
   // --- Start observing + scanning ---
@@ -622,7 +674,9 @@
   });
 
   function startObserving() {
-    mainObserver.observe(document.documentElement, { childList: true, subtree: true });
+    // characterData: catch sites that rewrite a text node's value in place
+    // (our own writes cost one extra scan that changes nothing)
+    mainObserver.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   }
 
   // At document_start, body may not exist yet
@@ -706,6 +760,9 @@
     // Remove ready flag to briefly hide page during re-scan
     document.documentElement.removeAttribute('data-ss-ready');
     processed = new WeakSet();
+    decidedText = new WeakMap();
+    maskedTitle = null;
+    originalTitle = null;
     originals.clear();
     // Remove blur/badges from old page
     document.querySelectorAll('.spoiler-shield-blurred').forEach(el =>
