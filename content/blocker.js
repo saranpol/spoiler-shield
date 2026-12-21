@@ -61,8 +61,10 @@
     '\\b(?:knock(?:ed)?\\s*out|eliminat\\w*|relegat\\w*)\\b',
     // US playoff results: "Eagles advance to the NFC Championship",
     // "Chiefs lift the Lombardi Trophy", "is the Super Bowl MVP"
-    '\\badvanc(?:e|es|ed)\\s+(?:to|into|past)\\b',
-    '\\blift(?:s|ed)?\\s+the\\s+(?:[A-Z]\\w+\\s+)?(?:Trophy|trophy|Cup|cup)\\b',
+    // (advance needs a playoff target: "advanced to the point" is not a result)
+    '\\badvanc(?:e|es|ed)\\s+(?:to|into|past)\\s+(?:the\\s+)?(?:NFC|AFC|Super\\s*Bowl|Conference|Finals?|semi\\w*|quarter\\w*|second\\s+round|Divisional|\\w+\\s+(?:Championship|title\\s+game|Finals?))',
+    '\\blift(?:s|ed)?\\s+the\\s+(?:trophy|Lombardi(?:\\s+Trophy)?|Stanley\\s+Cup|Larry\\s+O\\W?Brien(?:\\s+Trophy)?|World\\s+Cup|FA\\s+Cup|Champions\\s+League(?:\\s+trophy)?)\\b',
+    '\\bclinch(?:es|ed)?\\b', '\\bedge[sd]?\\s+(?:out|past)\\b', '\\bseason\\s+(?:is\\s+)?over\\b',
     '\\b(?:Super\\s*Bowl|Finals?|World\\s*Series|Stanley\\s*Cup)\\s+MVP\\b',
     '\\b(?:clean\\s*sheet|shutout|hat[- ]?trick|brace|assists?)\\b',
     '\\b\\d+\\s*(?:goals?|assists?)\\b',
@@ -175,7 +177,8 @@
     // Basketball
     '\\bNBA\\b', '\\bWNBA\\b', 'EuroLeague', 'March\\s*Madness', '\\bNCAAB?\\b',
     // American Football
-    '\\bNFL\\b', 'Super\\s*Bowl', '\\bNFC\\b', 'Lombardi\\s*Trophy', '\\btouchdowns?\\b',
+    '\\bNFL\\b', 'Super\\s*Bowl', 'Lombardi\\s*Trophy', '\\b\\d+\\s+touchdowns?\\b',
+    '\\b[NA]FC\\s+(?:Championship|title|East|West|North|South|Wild\\s*Card|Divisional|playoffs?|champions?)\\b',
     'Wild[- ]?Card\\s+(?:round|weekend|game|playoffs?)', 'Divisional\\s+(?:round|playoffs?|game)',
     '\\bplayoffs?\\b',
     // Baseball
@@ -216,35 +219,56 @@
     return new RegExp(patterns.join('|'), 'i');
   }
 
-  // --- US pro scores and NFL team names (trial/pro tier only) ---
+  // --- US pro scores and team names (trial/pro tier only) ---
   // Football scores stay under 16, so the masker skips bigger numbers. US
   // scores don't ("Chiefs 27-24", "Lakers 112-104", "Lions 31, Packers 17"),
-  // so those are allowed only when the same text has US/pro context.
-  const SPORTS_PRO_RE = new RegExp(SPORTS_PRO.join('|'), 'i');
+  // so those are allowed only when the same text has US-league context.
+  const US_LEAGUE_RE = /\b(?:NFL|NBA|WNBA|NCAA[BF]?|MLB|NHL)\b|Super\s*Bowl|Stanley\s*Cup|World\s*Series|Lombardi\s*Trophy|\b[NA]FC\s+(?:Championship|title|East|West|North|South|Wild\s*Card|Divisional|playoffs?|champions?)\b|Wild[- ]?Card\s+(?:round|weekend|game|playoffs?)|Divisional\s+(?:round|playoffs?|game)|\bplayoffs?\b|\b\d+\s+touchdowns?\b/i;
   const SCORE_BIG_G = /\b(\d{2,3})\s*([-–—])\s*(\d{2,3})\b/g;
-  const SCORE_COMMA_G = /\b([A-Z][A-Za-z0-9.']*(?:\s+[A-Z][A-Za-z0-9.']*)*)\s+(\d{1,3}),\s+([A-Z][A-Za-z0-9.']*(?:\s+[A-Z][A-Za-z0-9.']*)*)\s+(\d{1,3})\b/g;
-  // Case-sensitive nicknames. Many are ordinary words ("Bills", "Giants",
-  // "Cardinals"), so one name only counts next to a clear result word, and
-  // a score only counts next to two different teams.
-  const NFL_TEAMS_G = /\b(?:Cardinals|Falcons|Ravens|Bills|Panthers|Bears|Bengals|Browns|Cowboys|Broncos|Lions|Packers|Texans|Colts|Jaguars|Chiefs|Raiders|Chargers|Rams|Dolphins|Vikings|Patriots|Saints|Giants|Jets|Eagles|Steelers|49ers|Seahawks|Buccaneers|Titans|Commanders)\b/g;
-  const RESULT_STRONG = /\b(?:eliminat\w*|advanc(?:e|es|ed)\s+(?:to|into|past)|stun(?:s|ned)?|upset|clinch\w*|knock(?:ed|s)?\s+out|crush\w*|routs?|routed|thrash\w*|edge[sd]?\s+(?:out|past)|season\s+(?:is\s+)?over|lift(?:s|ed)?\s+the)\b/i;
+  // "Lions 31, Packers 17" — up to 3 capitalised words per side ("49ers" too)
+  const SCORE_COMMA_G = /\b((?:[A-Z]|\d+[a-z])[\w.']*(?:\s+[A-Z][\w.']*){0,2})\s+(\d{1,3}),\s+((?:[A-Z]|\d+[a-z])[\w.']*(?:\s+[A-Z][\w.']*){0,2})\s+(\d{1,3})\b/g;
+  // "Week 16, Dec 22" / "Game 5, Round 2" are not scores
+  const NOT_A_TEAM = /(?:^|\s)(?:Week|Game|Round|Chapter|Section|Page|Gate|Route|Highway|Hwy|Day|Year|Season|Vol|No|Room|Level|Episode|Ep|Part|Act|Track|Exit|Floor|Unit|Pick|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)$/;
+  // Team nicknames, case-sensitive. Names that are also ordinary words
+  // ("Bills", "Giants", "Heat") only count with their city in front.
+  const TEAMS_PLAIN = 'Bengals|Packers|Steelers|Seahawks|Buccaneers|Bucs|49ers|Niners|Cowboys|Broncos|Texans|Jaguars|Ravens|Falcons|Dolphins|' +
+    'Celtics|Lakers|Knicks|Warriors|Nuggets|Pacers|Bucks|Cavaliers|Cavs|Mavericks|Mavs|Grizzlies|Pelicans|Timberwolves|Raptors|76ers|Sixers|Clippers|Hornets|Pistons|Trail\\s+Blazers';
+  const TEAMS_WORDS = 'Cardinals|Bills|Panthers|Bears|Browns|Colts|Lions|Chiefs|Raiders|Chargers|Rams|Vikings|Patriots|Saints|Giants|Jets|Eagles|Titans|Commanders|' +
+    'Heat|Magic|Thunder|Kings|Nets|Jazz|Suns|Bulls|Hawks|Rockets|Wizards|Spurs';
+  const US_CITIES = 'Arizona|Buffalo|Carolina|Chicago|Cleveland|Indianapolis|Indy|Kansas\\s+City|KC|Las\\s+Vegas|Los\\s+Angeles|L\\.?A\\.?|Minnesota|New\\s+England|New\\s+Orleans|New\\s+York|N\\.?Y\\.?|Philadelphia|Philly|Detroit|Tennessee|Washington|Miami|Orlando|Oklahoma\\s+City|OKC|Sacramento|Brooklyn|Utah|Phoenix|Atlanta|Houston|San\\s+Antonio';
+  const TEAM_G = new RegExp('\\b(?:(' + TEAMS_PLAIN + ')|(?:' + US_CITIES + ')\\s+(' + TEAMS_WORDS + ')|(' + TEAMS_WORDS + '))\\b', 'g');
+  // A result word that settles a game even with one team named
+  const RESULT_STRONG = /\b(?:eliminat\w*|advanc(?:e|es|ed)\s+(?:to|into|past)|stun(?:s|ned)?|upsets?|clinch\w*|knock(?:ed|s)?\s+out|crush\w*|routs?|routed|thrash\w*|edge[sd]?\s+(?:out|past)|season\s+(?:is\s+)?over|lift(?:s|ed)?\s+the)\b/i;
 
-  function nflTeamCount(text) {
-    const seen = new Set();
-    NFL_TEAMS_G.lastIndex = 0;
+  // { sure, loose }: distinct teams named unambiguously ("Packers", "Buffalo
+  // Bills") and teams named by an ordinary word alone ("Bills")
+  function teamsIn(text) {
+    const sure = new Set(), loose = new Set();
+    TEAM_G.lastIndex = 0;
     let m;
-    while ((m = NFL_TEAMS_G.exec(text))) seen.add(m[0]);
-    NFL_TEAMS_G.lastIndex = 0;
-    return seen.size;
+    while ((m = TEAM_G.exec(text))) {
+      if (m[1]) sure.add(m[1]);
+      else if (m[2]) sure.add(m[2]);
+      else loose.add(m[3]);
+    }
+    TEAM_G.lastIndex = 0;
+    for (const t of sure) loose.delete(t);
+    return { sure: sure.size, loose: loose.size };
   }
 
-  // US/pro context for this text: a pro-league term, two NFL teams, or one
-  // team next to a clear result word. Never on the free tier.
-  function usContext(text) {
-    if (tier !== 'trial' && tier !== 'pro') return false;
-    if (SPORTS_PRO_RE.test(text)) return true;
-    const teams = nflTeamCount(text);
-    return teams >= 2 || (teams === 1 && RESULT_STRONG.test(text));
+  function realBigScore(text, m) {
+    return parseInt(m[1]) <= 199 && parseInt(m[3]) <= 199 && !isDateLike(text, m[0], m.index);
+  }
+
+  function hasCommaScore(text) {
+    if (text.length > 2000 || !/\d,\s/.test(text)) return false; // cheap gate
+    SCORE_COMMA_G.lastIndex = 0;
+    let m, ok = false;
+    while ((m = SCORE_COMMA_G.exec(text))) {
+      if (!NOT_A_TEAM.test(m[1]) && !NOT_A_TEAM.test(m[3])) { ok = true; break; }
+    }
+    SCORE_COMMA_G.lastIndex = 0;
+    return ok;
   }
 
   // A 2–3 digit score ("27-24", "112-104") or a "Lions 31, Packers 17" pair
@@ -252,16 +276,40 @@
     SCORE_BIG_G.lastIndex = 0;
     let m;
     while ((m = SCORE_BIG_G.exec(text))) {
-      if (isDateLike(text, m[0], m.index)) continue;
-      SCORE_BIG_G.lastIndex = 0;
-      return true;
+      if (realBigScore(text, m)) { SCORE_BIG_G.lastIndex = 0; return true; }
     }
     SCORE_BIG_G.lastIndex = 0;
-    if (!/\d,\s/.test(text)) return false; // cheap gate: the comma regex scans every capital
-    SCORE_COMMA_G.lastIndex = 0;
-    const comma = SCORE_COMMA_G.test(text);
-    SCORE_COMMA_G.lastIndex = 0;
-    return comma;
+    return hasCommaScore(text);
+  }
+
+  // A big score sitting between two names: "Lakers 112-104 Celtics"
+  function bigScoreBetweenNames(text) {
+    SCORE_BIG_G.lastIndex = 0;
+    let m, ok = false;
+    while ((m = SCORE_BIG_G.exec(text))) {
+      if (realBigScore(text, m) &&
+          /[A-Za-z]\S*\s+$/.test(text.slice(0, m.index)) &&
+          /^\s+\S*[A-Za-z]/.test(text.slice(m.index + m[0].length))) { ok = true; break; }
+    }
+    SCORE_BIG_G.lastIndex = 0;
+    return ok;
+  }
+
+  // US-league context for this text: a league term, two teams (one named
+  // unambiguously, or two word-like ones with a score), or one sure team next
+  // to a result. Never on the free tier.
+  function usContext(text) {
+    if (tier !== 'trial' && tier !== 'pro') return false;
+    if (US_LEAGUE_RE.test(text)) return true;
+    const t = teamsIn(text);
+    // two word-like nicknames around a score: "Patriots 20-13 Jets", "Bears 24, Lions 20"
+    if (t.sure === 0) return t.loose >= 2 && hasUsScore(text);
+    if (t.sure + t.loose >= 2) return true;
+    if (RESULT_STRONG.test(text)) return true;
+    OUTCOME_G.lastIndex = 0;
+    const outcome = OUTCOME_G.test(text);
+    OUTCOME_G.lastIndex = 0;
+    return outcome && hasUsScore(text); // "Packers win 27-24"
   }
 
   let SPORTS = buildSportsRegex(tier);
@@ -385,7 +433,8 @@
     const maxScore = bigScores ? 199 : 15;
 
     if (bigScores) {
-      if (/\d,\s/.test(text)) text = text.replace(SCORE_COMMA_G, (m, t1, s1, t2, s2) => {
+      if (text.length <= 2000 && /\d,\s/.test(text)) text = text.replace(SCORE_COMMA_G, (m, t1, s1, t2, s2) => {
+        if (NOT_A_TEAM.test(t1) || NOT_A_TEAM.test(t2)) return m;
         changed = true;
         return t1 + ' 🛡️, ' + t2 + ' 🛡️';
       });
@@ -459,7 +508,9 @@
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
     let n;
     while ((n = walker.nextNode())) {
-      if (originals.has(n)) continue; // already masked
+      // already masked — but a title masked before we knew the card was US
+      // sports may still show a big score ("Chiefs win 27-24" + "NFL" channel)
+      if (originals.has(n) && !bigOk) continue;
       shieldTextNode(n, bigOk);
     }
   }
@@ -497,10 +548,7 @@
     // only counts when flanked by capitalized names ("Arsenal 3 vs 1 Chelsea").
     // "Lakers 112-104 Celtics", "Lions 31, Packers 17" → implicit matchup
     if (hasUsScoreHere && !hasMatchup) {
-      SCORE_COMMA_G.lastIndex = 0;
-      hasMatchup = (/\d,\s/.test(fullText) && SCORE_COMMA_G.test(fullText)) ||
-        /[A-Za-z]\S*\s+\d{2,3}\s*[-–—]\s*\d{2,3}\s+\S*[A-Za-z]/.test(fullText);
-      SCORE_COMMA_G.lastIndex = 0;
+      hasMatchup = hasCommaScore(fullText) || bigScoreBetweenNames(fullText);
     }
     if (hasScore && !hasMatchup) {
       hasMatchup = /[A-Za-z\u0E00-\u0E7F]\S*\s+\d{1,2}\s*(?:[-–—x]\s*\d{1,2}|:\s*\d(?!\d))\s+\S*[A-Za-z\u0E00-\u0E7F]/i.test(fullText) ||

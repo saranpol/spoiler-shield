@@ -102,7 +102,7 @@ const lib = new Function(`
   // shieldElement()'s signal + decision logic, lifted verbatim (DOM parts excluded)
   function analyze(fullText) {
     ${decisionSrc}
-    return { hasScore, hasOutcome, hasMatchup, hasContext, signals, strongSignals, isFull, isBlur, bigOk: typeof bigOk === 'undefined' ? false : bigOk };
+    return { hasScore, hasOutcome, hasMatchup, hasContext, signals, strongSignals, isFull, isBlur, bigOk };
   }
 
   // shieldTextNode() against a fake text node. inSportsContainer simulates the
@@ -358,9 +358,9 @@ test('NFL: "Eagles advance to the NFC Championship after overtime thriller"', ()
 test('NFL: "Ravens stun Steelers in Wild Card round"', () => {
   assertFullAndHidden('Ravens stun Steelers in Wild Card round', ['stun']);
 });
-test('NFL: "Bills eliminated: Josh Allen falls short again"', () => {
-  assertFullAndHidden('Bills eliminated: Josh Allen falls short again', ['eliminated']);
-});
+knownIssue('NFL: "Bills eliminated: Josh Allen falls short again"',
+  '"Bills" alone is an ordinary word ("Senate Bills Eliminated in Budget Deal"), so a nickname that is also a word needs its city or a league term',
+  () => assertFullAndHidden('Bills eliminated: Josh Allen falls short again', ['eliminated']));
 test('NFL: "Lions 31, Packers 17: Detroit rolls into Divisional round" → both numbers hidden', () => {
   assertFullAndHidden('Lions 31, Packers 17: Detroit rolls into Divisional round', ['31', '17']);
 });
@@ -424,6 +424,85 @@ test('Season label kept: "NBA 2026-27 season preview" → "2026-27" not masked',
   const m = maskText('NBA 2026-27 season preview', { bigScores: true });
   assert(m.includes('2026-27'), `season label masked: "${m}"`);
 });
+test('NBA: "Celtics beat Lakers 112-104" (no league word) → score hidden', () => {
+  assertFullAndHidden('Celtics beat Lakers 112-104', ['112', '104']);
+});
+test('NBA: "Lakers 112, Celtics 104" → both numbers hidden', () => {
+  assertFullAndHidden('Lakers 112, Celtics 104', ['112', '104']);
+});
+test('NBA: "Warriors top Suns 121-115" → score hidden', () => {
+  assertFullAndHidden('Warriors top Suns 121-115', ['121', '115']);
+});
+test('NBA: "Nuggets eliminate Lakers in Game 5"', () => {
+  assertFullAndHidden('Nuggets eliminate Lakers in Game 5', ['eliminate']);
+});
+test('NBA: "Knicks 110-102 Pacers: Brunson scores 40" → score hidden', () => {
+  assertFullAndHidden('Knicks 110-102 Pacers: Brunson scores 40', ['110', '102']);
+});
+test('NFL: "49ers 34, Cowboys 10" → both numbers hidden', () => {
+  assertFullAndHidden('49ers 34, Cowboys 10', ['34', '10']);
+});
+test('NFL: "Buccaneers clinch NFC South" → result word hidden', () => {
+  assertFullAndHidden('Buccaneers clinch NFC South', ['clinch']);
+});
+test('NFL: "Packers win 27-24 in overtime" (one team, generic win) → score hidden', () => {
+  assertFullAndHidden('Packers win 27-24 in overtime', ['27', '24']);
+});
+test('NFL with city: "Buffalo Bills eliminated in Wild Card round"', () => {
+  assertFullAndHidden('Buffalo Bills eliminated in Wild Card round', ['eliminated']);
+});
+
+console.log('\n=== US SPORTS — FALSE POSITIVES FROM REVIEW (trial) ===\n');
+
+for (const t of [
+  'Tech Giants Crush Earnings Expectations',
+  'Bears Crush Bulls as Stocks Tumble',
+  'Senate Bills Eliminated in Budget Deal',
+  'Retail Giants Upset Investors With Price Hikes',
+  'Vikings and Saints: Medieval History Documentary Wins Award',
+  'Fire Chiefs Clinch Funding Deal After Vote',
+  'Best Phone Chargers and Cables for Your Jets Trip',
+  'Police Chiefs and Saints Parish deputies team up',
+  'NFC tags: the best ones for home automation',
+  'Apple Pay NFC payments win EU antitrust case',
+  'Plane touchdown at JFK delayed by storms',
+  'The technology advanced to the point where results improved',
+  'Click Advance to checkout to see your results',
+  'Lift the cup gently and pour the batter',
+]) {
+  test(`Not sports: "${t}" → text kept`, () => { setTier('trial'); assertNotFull(t); });
+}
+test('Schedule, not a score: "Week 16, Dec 22: Chiefs vs Raiders preview" → numbers kept', () => {
+  setTier('trial');
+  const m = maskHeadline('Week 16, Dec 22: Chiefs vs Raiders preview');
+  assert(m.includes('16') && m.includes('22'), `schedule numbers masked: "${m}"`);
+});
+test('Schedule, not a score: "NFL schedule Week 18, Jan 4 kickoff times" → numbers kept', () => {
+  setTier('trial');
+  const m = maskHeadline('NFL schedule Week 18, Jan 4 kickoff times');
+  assert(m.includes('18') && m.includes('4'), `schedule numbers masked: "${m}"`);
+});
+test('No US context: "let us open the presentation with 20-30 slides" → numbers kept', () => {
+  setTier('trial');
+  const m = maskHeadline('let us open the presentation with 20-30 slides');
+  assert(m.includes('20-30'), `masked: "${m}"`);
+});
+test('No US context: "Press F1 for help: pages 120-130 of the manual" → numbers kept', () => {
+  setTier('trial');
+  const m = maskHeadline('Press F1 for help: pages 120-130 of the manual');
+  assert(m.includes('120-130'), `masked: "${m}"`);
+});
+test('No US context: "Grand Prix tickets from 250-400 dollars" → not full', () => {
+  setTier('trial'); assertNotFull('Grand Prix tickets from 250-400 dollars');
+});
+test('Long title-case text stays fast (comma rule is length-capped)', () => {
+  setTier('trial');
+  const big = 'Alpha Beta Gamma Delta, January 1, 2026 '.repeat(250);
+  const t0 = Date.now();
+  maskText(big, { bigScores: true });
+  assert(Date.now() - t0 < 200, `took ${Date.now() - t0} ms`);
+});
+
 test('Free tier is unchanged: team names and big scores add nothing', () => {
   setTier('free');
   const a = analyze('Bills eliminated: Josh Allen falls short again');
