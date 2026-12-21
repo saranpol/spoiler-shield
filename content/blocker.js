@@ -59,6 +59,11 @@
     '\\b(?:stun(?:ned|s|ning)?|upsets?|comeback)\\b',
     '\\b(?:dominat\\w*|outclass\\w*|outplay\\w*)\\b',
     '\\b(?:knock(?:ed)?\\s*out|eliminat\\w*|relegat\\w*)\\b',
+    // US playoff results: "Eagles advance to the NFC Championship",
+    // "Chiefs lift the Lombardi Trophy", "is the Super Bowl MVP"
+    '\\badvanc(?:e|es|ed)\\s+(?:to|into|past)\\b',
+    '\\blift(?:s|ed)?\\s+the\\s+(?:[A-Z]\\w+\\s+)?(?:Trophy|trophy|Cup|cup)\\b',
+    '\\b(?:Super\\s*Bowl|Finals?|World\\s*Series|Stanley\\s*Cup)\\s+MVP\\b',
     '\\b(?:clean\\s*sheet|shutout|hat[- ]?trick|brace|assists?)\\b',
     '\\b\\d+\\s*(?:goals?|assists?)\\b',
     '\\b(?:(?:all\\s+)?three\\s+\\w*\\s*points|one\\s+\\w*\\s*point|a\\s+point|no\\s+\\w*\\s*points?|full\\s+\\w*\\s*points)\\b',
@@ -170,7 +175,9 @@
     // Basketball
     '\\bNBA\\b', '\\bWNBA\\b', 'EuroLeague', 'March\\s*Madness', '\\bNCAAB?\\b',
     // American Football
-    '\\bNFL\\b', 'Super\\s*Bowl',
+    '\\bNFL\\b', 'Super\\s*Bowl', '\\bNFC\\b', 'Lombardi\\s*Trophy', '\\btouchdowns?\\b',
+    'Wild[- ]?Card\\s+(?:round|weekend|game|playoffs?)', 'Divisional\\s+(?:round|playoffs?|game)',
+    '\\bplayoffs?\\b',
     // Baseball
     '\\bMLB\\b', 'World\\s*Series',
     // Hockey
@@ -207,6 +214,54 @@
       ? [...SPORTS_FOOTBALL, ...SPORTS_PRO]
       : SPORTS_FOOTBALL;
     return new RegExp(patterns.join('|'), 'i');
+  }
+
+  // --- US pro scores and NFL team names (trial/pro tier only) ---
+  // Football scores stay under 16, so the masker skips bigger numbers. US
+  // scores don't ("Chiefs 27-24", "Lakers 112-104", "Lions 31, Packers 17"),
+  // so those are allowed only when the same text has US/pro context.
+  const SPORTS_PRO_RE = new RegExp(SPORTS_PRO.join('|'), 'i');
+  const SCORE_BIG_G = /\b(\d{2,3})\s*([-–—])\s*(\d{2,3})\b/g;
+  const SCORE_COMMA_G = /\b([A-Z][A-Za-z0-9.']*(?:\s+[A-Z][A-Za-z0-9.']*)*)\s+(\d{1,3}),\s+([A-Z][A-Za-z0-9.']*(?:\s+[A-Z][A-Za-z0-9.']*)*)\s+(\d{1,3})\b/g;
+  // Case-sensitive nicknames. Many are ordinary words ("Bills", "Giants",
+  // "Cardinals"), so one name only counts next to a clear result word, and
+  // a score only counts next to two different teams.
+  const NFL_TEAMS_G = /\b(?:Cardinals|Falcons|Ravens|Bills|Panthers|Bears|Bengals|Browns|Cowboys|Broncos|Lions|Packers|Texans|Colts|Jaguars|Chiefs|Raiders|Chargers|Rams|Dolphins|Vikings|Patriots|Saints|Giants|Jets|Eagles|Steelers|49ers|Seahawks|Buccaneers|Titans|Commanders)\b/g;
+  const RESULT_STRONG = /\b(?:eliminat\w*|advanc(?:e|es|ed)\s+(?:to|into|past)|stun(?:s|ned)?|upset|clinch\w*|knock(?:ed|s)?\s+out|crush\w*|routs?|routed|thrash\w*|edge[sd]?\s+(?:out|past)|season\s+(?:is\s+)?over|lift(?:s|ed)?\s+the)\b/i;
+
+  function nflTeamCount(text) {
+    const seen = new Set();
+    NFL_TEAMS_G.lastIndex = 0;
+    let m;
+    while ((m = NFL_TEAMS_G.exec(text))) seen.add(m[0]);
+    NFL_TEAMS_G.lastIndex = 0;
+    return seen.size;
+  }
+
+  // US/pro context for this text: a pro-league term, two NFL teams, or one
+  // team next to a clear result word. Never on the free tier.
+  function usContext(text) {
+    if (tier !== 'trial' && tier !== 'pro') return false;
+    if (SPORTS_PRO_RE.test(text)) return true;
+    const teams = nflTeamCount(text);
+    return teams >= 2 || (teams === 1 && RESULT_STRONG.test(text));
+  }
+
+  // A 2–3 digit score ("27-24", "112-104") or a "Lions 31, Packers 17" pair
+  function hasUsScore(text) {
+    SCORE_BIG_G.lastIndex = 0;
+    let m;
+    while ((m = SCORE_BIG_G.exec(text))) {
+      if (isDateLike(text, m[0], m.index)) continue;
+      SCORE_BIG_G.lastIndex = 0;
+      return true;
+    }
+    SCORE_BIG_G.lastIndex = 0;
+    if (!/\d,\s/.test(text)) return false; // cheap gate: the comma regex scans every capital
+    SCORE_COMMA_G.lastIndex = 0;
+    const comma = SCORE_COMMA_G.test(text);
+    SCORE_COMMA_G.lastIndex = 0;
+    return comma;
   }
 
   let SPORTS = buildSportsRegex(tier);
@@ -319,15 +374,31 @@
     return false;
   }
 
-  function shieldTextNode(textNode) {
+  // bigScores: the element has US/pro context (see usContext), so scores
+  // above 15 ("27-24", "112-104", "Lions 31, Packers 17") are real and masked.
+  function shieldTextNode(textNode, bigScores = false) {
     const orig = textNode.nodeValue;
     if (!orig || orig.trim().length < 2) return false;
 
     let text = orig;
     let changed = false;
+    const maxScore = bigScores ? 199 : 15;
+
+    if (bigScores) {
+      if (/\d,\s/.test(text)) text = text.replace(SCORE_COMMA_G, (m, t1, s1, t2, s2) => {
+        changed = true;
+        return t1 + ' 🛡️, ' + t2 + ' 🛡️';
+      });
+      text = text.replace(SCORE_BIG_G, (m, a, sep, b, offset, fullStr) => {
+        if (parseInt(a) > maxScore || parseInt(b) > maxScore) return m;
+        if (isDateLike(fullStr, m, offset)) return m;
+        changed = true;
+        return '🛡️' + sep + '🛡️';
+      });
+    }
 
     text = text.replace(SCORE_G, (m, a, sep, b, offset, fullStr) => {
-      if (parseInt(a) > 15 || parseInt(b) > 15) return m;
+      if (parseInt(a) > maxScore || parseInt(b) > maxScore) return m;
       if (isDateLike(fullStr, m, offset)) return m;
       // "2:11" = duration (seconds are 2 digits), "2:0" / "3:1" = score (1 digit)
       if (sep === ':' && b.length >= 2) return m;
@@ -336,14 +407,14 @@
     });
 
     text = text.replace(SCORE_X_G, (m, a, sep, b, offset, fullStr) => {
-      if (parseInt(a) > 15 || parseInt(b) > 15) return m;
+      if (parseInt(a) > maxScore || parseInt(b) > maxScore) return m;
       if (isDateLike(fullStr, m, offset)) return m;
       changed = true;
       return '🛡️ ' + sep + ' 🛡️';
     });
 
     text = text.replace(SCORE_VS_G, (m, a, sep, b, offset, fullStr) => {
-      if (parseInt(a) > 15 || parseInt(b) > 15) return m;
+      if (parseInt(a) > maxScore || parseInt(b) > maxScore) return m;
       if (isDateLike(fullStr, m, offset)) return m;
       changed = true;
       return '🛡️ ' + sep + ' 🛡️';
@@ -355,7 +426,7 @@
     if (textNode.parentElement && textNode.parentElement.closest('[data-ss="1"]')) {
       // "Chelsea 0 Newcastle United 1" — Team[s] digit Team[s] digit pattern only
       text = text.replace(/([A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\s+)(\d{1,2})(\s+[A-Z][a-z]+(?:\s+[A-Z][a-z]+)*\s+)(\d{1,2})\b/g, (m, t1, s1, t2, s2) => {
-        if (parseInt(s1) > 15 || parseInt(s2) > 15) return m;
+        if (parseInt(s1) > maxScore || parseInt(s2) > maxScore) return m;
         changed = true;
         return t1 + '🛡️' + t2 + '🛡️';
       });
@@ -384,11 +455,12 @@
 
   // --- Force-mask all text inside a confirmed sports container ---
   function forceMaskContainer(container) {
+    const bigOk = usContext(container.textContent || '');
     const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
     let n;
     while ((n = walker.nextNode())) {
       if (originals.has(n)) continue; // already masked
-      shieldTextNode(n);
+      shieldTextNode(n, bigOk);
     }
   }
 
@@ -402,7 +474,10 @@
     if (fullText.length < 3 || fullText.length > 2000) return false;
 
     // Signals: score, outcome, matchup ("A vs B"), sports context
-    const hasScore = hasRealScore(fullText);
+    // US/pro context also allows big scores ("27-24") and NFL team names
+    const bigOk = usContext(fullText);
+    const hasUsScoreHere = bigOk && hasUsScore(fullText);
+    const hasScore = hasRealScore(fullText) || hasUsScoreHere;
     OUTCOME_G.lastIndex = 0;
     const hasOutcome = OUTCOME_G.test(fullText);
     OUTCOME_G.lastIndex = 0;
@@ -415,11 +490,18 @@
     SCORE_VS_G.lastIndex = 0;
     let hasMatchup = MATCHUP.test(fullText.replace(SCORE_VS_G, ' '));
     SCORE_VS_G.lastIndex = 0;
-    const hasContext = SPORTS.test(fullText);
+    const hasContext = SPORTS.test(fullText) || bigOk;
 
     // "Team1 4-2 Team2" → score between words = implicit matchup.
     // ":" followed by 2 digits is a clock time, and a digit-vs-digit score
     // only counts when flanked by capitalized names ("Arsenal 3 vs 1 Chelsea").
+    // "Lakers 112-104 Celtics", "Lions 31, Packers 17" → implicit matchup
+    if (hasUsScoreHere && !hasMatchup) {
+      SCORE_COMMA_G.lastIndex = 0;
+      hasMatchup = (/\d,\s/.test(fullText) && SCORE_COMMA_G.test(fullText)) ||
+        /[A-Za-z]\S*\s+\d{2,3}\s*[-–—]\s*\d{2,3}\s+\S*[A-Za-z]/.test(fullText);
+      SCORE_COMMA_G.lastIndex = 0;
+    }
     if (hasScore && !hasMatchup) {
       hasMatchup = /[A-Za-z\u0E00-\u0E7F]\S*\s+\d{1,2}\s*(?:[-–—x]\s*\d{1,2}|:\s*\d(?!\d))\s+\S*[A-Za-z\u0E00-\u0E7F]/i.test(fullText) ||
         /[A-Z]\S*\s+\d{1,2}\s*vs?\.?\s*\d{1,2}\s+[A-Z]/.test(fullText);
@@ -463,7 +545,7 @@
       const nodes = [];
       let n;
       while ((n = walker.nextNode())) nodes.push(n);
-      for (const tn of nodes) shieldTextNode(tn);
+      for (const tn of nodes) shieldTextNode(tn, bigOk);
       el.setAttribute('data-ss', '1');
       return 'full';
     }

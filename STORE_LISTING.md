@@ -43,6 +43,10 @@ Found a spoiler that got through? Report it and we'll patch it fast.
 ## Category
 Productivity
 
+## What's new — v3.3.2
+• Better for NFL and NBA: scores like 27-24 or 112-104 are now hidden, not just the words around them
+• Playoff headlines without a score are caught too, e.g. "Eagles advance to the NFC Championship" or "Bills eliminated"
+
 ## What's new — v3.3.1
 • Fixed: after installing or updating, tabs you already had open are protected right away, no reload or browser restart needed (thanks to a user who reported it)
 

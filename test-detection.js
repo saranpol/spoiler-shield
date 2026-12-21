@@ -82,7 +82,7 @@ const shieldTextNodeSrc = extractFunction('shieldTextNode');
 //    Starts at the score signal, ends after the isBlur declaration —
 //    everything in between is pure text logic (no DOM access).
 const shieldElementStart = mustFind('function shieldElement');
-const decisionStart = mustFind('const hasScore', shieldElementStart);
+const decisionStart = mustFind('// Signals: score, outcome', shieldElementStart);
 const isBlurStart = mustFind('const isBlur', decisionStart);
 const decisionEnd = mustFind(';', isBlurStart) + 1;
 const decisionSrc = src.slice(decisionStart, decisionEnd);
@@ -102,20 +102,20 @@ const lib = new Function(`
   // shieldElement()'s signal + decision logic, lifted verbatim (DOM parts excluded)
   function analyze(fullText) {
     ${decisionSrc}
-    return { hasScore, hasOutcome, hasMatchup, hasContext, signals, strongSignals, isFull, isBlur };
+    return { hasScore, hasOutcome, hasMatchup, hasContext, signals, strongSignals, isFull, isBlur, bigOk: typeof bigOk === 'undefined' ? false : bigOk };
   }
 
   // shieldTextNode() against a fake text node. inSportsContainer simulates the
   // node living inside a confirmed [data-ss="1"] sports container, which
   // enables the extra masking rules (team-digit pairs, hype words, emojis...).
-  function maskText(text, { inSportsContainer = false } = {}) {
+  function maskText(text, { inSportsContainer = false, bigScores = false } = {}) {
     originals = new Map();
     written = new WeakMap();
     const node = {
       nodeValue: text,
       parentElement: inSportsContainer ? { closest: () => true } : null,
     };
-    shieldTextNode(node);
+    shieldTextNode(node, bigScores);
     return node.nodeValue;
   }
 
@@ -184,6 +184,19 @@ function assertDetected(title, { full } = {}) {
   assert(a.isFull || a.isBlur, `expected detection, got: ${debugStr(a)}`);
   if (full === true) assert(a.isFull, `expected FULL, got: ${debugStr(a)}`);
   if (full === false) assert(!a.isFull && a.isBlur, `expected BLUR only, got: ${debugStr(a)}`);
+  return a;
+}
+
+// What a headline looks like after the real FULL path: decide, then mask each
+// text node with the element's own big-score permission.
+function maskHeadline(title) {
+  const a = analyze(title);
+  return a.isFull ? maskText(title, { bigScores: a.bigOk }) : title;
+}
+
+function assertNotFull(title) {
+  const a = analyze(title);
+  assert(!a.isFull, `expected no text masking (blur at most), got: ${debugStr(a)}`);
   return a;
 }
 
@@ -321,6 +334,104 @@ test('Tier gating: NBA matchup is full on trial, blur-only on free (football-onl
 // SHOULD NOT DETECT
 // ---------------------------------------------------------------------------
 
+
+// ---------------------------------------------------------------------------
+// NFL playoffs / US scores (trial tier) — the 14 headlines from the 22 Dec
+// probe, plus team-name false positives that must stay unmasked.
+// ---------------------------------------------------------------------------
+
+console.log('\n=== NFL PLAYOFFS / US SCORES (trial) ===\n');
+
+function assertFullAndHidden(title, hidden) {
+  setTier('trial');
+  assertDetected(title, { full: true });
+  const m = maskHeadline(title);
+  for (const h of hidden) assert(!m.includes(h), `"${h}" still visible after masking: "${m}"`);
+}
+
+test('NFL: "Chiefs beat Bills 27-24 to reach Super Bowl" → score hidden', () => {
+  assertFullAndHidden('Chiefs beat Bills 27-24 to reach Super Bowl', ['27', '24', 'beat']);
+});
+test('NFL: "Eagles advance to the NFC Championship after overtime thriller"', () => {
+  assertFullAndHidden('Eagles advance to the NFC Championship after overtime thriller', ['advance']);
+});
+test('NFL: "Ravens stun Steelers in Wild Card round"', () => {
+  assertFullAndHidden('Ravens stun Steelers in Wild Card round', ['stun']);
+});
+test('NFL: "Bills eliminated: Josh Allen falls short again"', () => {
+  assertFullAndHidden('Bills eliminated: Josh Allen falls short again', ['eliminated']);
+});
+test('NFL: "Lions 31, Packers 17: Detroit rolls into Divisional round" → both numbers hidden', () => {
+  assertFullAndHidden('Lions 31, Packers 17: Detroit rolls into Divisional round', ['31', '17']);
+});
+test('NFL: "Super Bowl LXI: Chiefs lift the Lombardi Trophy"', () => {
+  assertFullAndHidden('Super Bowl LXI: Chiefs lift the Lombardi Trophy', ['lift the Lombardi']);
+});
+test('NFL: "Mahomes throws 3 touchdowns as Kansas City wins AFC title"', () => {
+  assertFullAndHidden('Mahomes throws 3 touchdowns as Kansas City wins AFC title', ['wins']);
+});
+test('NFL: "Highlights: 49ers vs Cowboys | NFL Wild Card" → full', () => {
+  setTier('trial');
+  assertDetected('Highlights: 49ers vs Cowboys | NFL Wild Card', { full: true });
+});
+test('NBA: "Lakers 112-104 Celtics | NBA Christmas Day" → 3-digit score hidden', () => {
+  assertFullAndHidden('Lakers 112-104 Celtics | NBA Christmas Day', ['112', '104']);
+});
+test('NFL: "Patrick Mahomes is the Super Bowl MVP"', () => {
+  assertFullAndHidden('Patrick Mahomes is the Super Bowl MVP', ['MVP']);
+});
+test('NFL: "Seahawks crush 49ers 34-10, advance to NFC title game" → score hidden', () => {
+  assertFullAndHidden('Seahawks crush 49ers 34-10, advance to NFC title game', ['34-10', '34', 'crush']);
+});
+test('No result in it: "NFL playoff bracket: who plays who in the Divisional round" → blur at most', () => {
+  setTier('trial'); assertNotFull('NFL playoff bracket: who plays who in the Divisional round');
+});
+test('No result in it: "Super Bowl halftime show review: Jay-Z" → blur at most', () => {
+  setTier('trial'); assertNotFull('Super Bowl halftime show review: Jay-Z');
+});
+test('No result in it: "Best Super Bowl ads 2027" → blur at most', () => {
+  setTier('trial'); assertNotFull('Best Super Bowl ads 2027');
+});
+
+console.log('\n=== NFL TEAM NAMES — FALSE POSITIVES (trial) ===\n');
+
+test('Team news, no result: "Chiefs sign veteran kicker ahead of the playoffs" → text kept', () => {
+  setTier('trial'); assertNotFull('Chiefs sign veteran kicker ahead of the playoffs');
+});
+test('Team news, no result: "Eagles injury report: three starters questionable for Sunday" → text kept', () => {
+  setTier('trial'); assertNotFull('Eagles injury report: three starters questionable for Sunday');
+});
+test('Not sports: "Senate Passes Two Bills 52-48" → not detected', () => {
+  setTier('trial'); assertNotDetected('Senate Passes Two Bills 52-48');
+});
+test('Not sports: "Tech Giants Win Antitrust Case" → not detected', () => {
+  setTier('trial'); assertNotDetected('Tech Giants Win Antitrust Case');
+});
+test('Not sports: "Pay your bills on time and win rewards" → not detected', () => {
+  setTier('trial'); assertNotDetected('Pay your bills on time and win rewards');
+});
+test('Not sports: "Cardinals gather in Rome as conclave begins" → not detected', () => {
+  setTier('trial'); assertNotDetected('Cardinals gather in Rome as conclave begins');
+});
+test('Not sports: "Pages 120-130 of the report" → not detected', () => {
+  setTier('trial'); assertNotDetected('Pages 120-130 of the report');
+});
+test('Not sports: "Model 300-400 Series review" → not detected', () => {
+  setTier('trial'); assertNotDetected('Model 300-400 Series review');
+});
+test('Season label kept: "NBA 2026-27 season preview" → "2026-27" not masked', () => {
+  setTier('trial');
+  const m = maskText('NBA 2026-27 season preview', { bigScores: true });
+  assert(m.includes('2026-27'), `season label masked: "${m}"`);
+});
+test('Free tier is unchanged: team names and big scores add nothing', () => {
+  setTier('free');
+  const a = analyze('Bills eliminated: Josh Allen falls short again');
+  assert(!a.isFull, `free tier should not use NFL team context: ${debugStr(a)}`);
+  assert(!a.bigOk, 'free tier must not allow big-score masking');
+  setTier('trial');
+});
+
 console.log('\n=== SHOULD NOT DETECT ===\n');
 
 test('Coaching video: "The Art of Body Feint by Coach Ahmadreza | 11-Year-Old Barcelona Academy Player"', () => {
@@ -378,10 +489,15 @@ test('Date guard: "Event on 3-2-26" untouched even inside a sports container', (
   );
 });
 
-test('Big-number guard: "Patriots 20-13 Jets" text kept (scores >15 skipped)', () => {
-  // Detection still fires (real sports title) — protection is blur, not text masking.
+test('Big-number guard: "20-13" kept when masking without US/pro context (football pages)', () => {
+  assertEqual(maskText('Patriots 20-13 Jets'), 'Patriots 20-13 Jets', 'masked without bigScores');
+});
+
+test('NFL score over 15 is masked in a headline: "Patriots 20-13 Jets"', () => {
+  setTier('trial');
   assertDetected('Patriots 20-13 Jets', { full: true });
-  assertEqual(maskText('Patriots 20-13 Jets'), 'Patriots 20-13 Jets', 'masked');
+  const m = maskHeadline('Patriots 20-13 Jets');
+  assert(!/20|13/.test(m), `score still visible: "${m}"`);
 });
 
 test('"x" score format: "Brasil 3 x 1 Argentina" → "🛡️ x 🛡️"', () => {

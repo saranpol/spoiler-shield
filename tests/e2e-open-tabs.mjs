@@ -32,7 +32,7 @@ for (const f of ['manifest.json', 'ExtPay.js', 'background', 'content', 'popup',
   fs.cpSync(path.join(ROOT, f), path.join(EXT, f), { recursive: true });
 }
 // The sports page, served locally (request routing hangs over CDP in headless Chrome)
-const PAGE = '<html><head><title>Arsenal 3-1 Chelsea - Sports News</title></head><body><h2 id="h">Arsenal 3-1 Chelsea: Saka scores twice in derby win</h2><p>Weather today is sunny.</p></body></html>';
+const PAGE = '<html><head><title>Arsenal 3-1 Chelsea - Sports News</title></head><body><h2 id="h">Arsenal 3-1 Chelsea: Saka scores twice in derby win</h2><h3 id="nfl">Chiefs beat Bills 27-24 to reach Super Bowl</h3><p>Weather today is sunny.</p></body></html>';
 const srv = http.createServer((q, r) => { r.writeHead(200, { 'content-type': 'text/html; charset=utf-8' }); r.end(PAGE); });
 await new Promise((r) => srv.listen(0, '127.0.0.1', r));
 const SITE = `http://127.0.0.1:${srv.address().port}/`;
@@ -83,6 +83,9 @@ async function control(fn, arg) {
 await step('fresh install: a tab opened before install gets protected without reload', async () => {
   assert(await waitFor(() => masked(tab)), 'score still visible in the already-open tab');
   assert(await waitFor(() => tab.evaluate(() => !document.title.includes('3-1'))), 'tab title: ' + (await tab.title()));
+  // v3.3.2: an NFL score over 15 is hidden too, not just the words around it
+  assert(await waitFor(() => tab.evaluate(() => { const t = document.getElementById('nfl').textContent; return !t.includes('27') && !t.includes('24') && t.includes('🛡'); })),
+    'NFL score still visible: ' + (await tab.evaluate(() => document.getElementById('nfl').textContent)));
 });
 
 await step('install injection leaves one working copy: off restores, on masks again', async () => {
