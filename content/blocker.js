@@ -178,7 +178,7 @@
     '\\bNBA\\b', '\\bWNBA\\b', 'EuroLeague', 'March\\s*Madness', '\\bNCAAB?\\b',
     // American Football
     '\\bNFL\\b', 'Super\\s*Bowl', 'Lombardi\\s*Trophy', '\\b\\d+\\s+touchdowns?\\b',
-    '\\b[NA]FC\\s+(?:Championship|title|East|West|North|South|Wild\\s*Card|Divisional|playoffs?|champions?)\\b',
+    '\\b[NA]FC\\s+(?:Championship|title|East|West|North|South|Wild\\s*Card|Divisional|playoffs?)\\b',
     'Wild[- ]?Card\\s+(?:round|weekend|game|playoffs?)', 'Divisional\\s+(?:round|playoffs?|game)',
     '\\bplayoffs?\\b',
     // Baseball
@@ -223,20 +223,30 @@
   // Football scores stay under 16, so the masker skips bigger numbers. US
   // scores don't ("Chiefs 27-24", "Lakers 112-104", "Lions 31, Packers 17"),
   // so those are allowed only when the same text has US-league context.
-  const US_LEAGUE_RE = /\b(?:NFL|NBA|WNBA|NCAA[BF]?|MLB|NHL)\b|Super\s*Bowl|Stanley\s*Cup|World\s*Series|Lombardi\s*Trophy|\b[NA]FC\s+(?:Championship|title|East|West|North|South|Wild\s*Card|Divisional|playoffs?|champions?)\b|Wild[- ]?Card\s+(?:round|weekend|game|playoffs?)|Divisional\s+(?:round|playoffs?|game)|\bplayoffs?\b|\b\d+\s+touchdowns?\b/i;
+  const US_LEAGUE_RE = /\b(?:NFL|NBA|WNBA|NCAA[BF]?|MLB|NHL)\b|Super\s*Bowl|Stanley\s*Cup|World\s*Series|Lombardi\s*Trophy|Wild[- ]?Card\s+(?:round|weekend|game|playoffs?)|Divisional\s+(?:round|playoffs?|game)|\bplayoffs?\b|\b\d+\s+touchdowns?\b/i;
+  const US_CONF_RE = /\b[NA]FC\s+(?:Championship|title|East|West|North|South|Wild\s*Card|Divisional|[Pp]layoffs?)\b/;
   const SCORE_BIG_G = /\b(\d{2,3})\s*([-–—])\s*(\d{2,3})\b/g;
   // "Lions 31, Packers 17" — up to 3 capitalised words per side ("49ers" too)
   const SCORE_COMMA_G = /\b((?:[A-Z]|\d+[a-z])[\w.']*(?:\s+[A-Z][\w.']*){0,2})\s+(\d{1,3}),\s+((?:[A-Z]|\d+[a-z])[\w.']*(?:\s+[A-Z][\w.']*){0,2})\s+(\d{1,3})\b/g;
   // "Week 16, Dec 22" / "Game 5, Round 2" are not scores
-  const NOT_A_TEAM = /(?:^|\s)(?:Week|Game|Round|Chapter|Section|Page|Gate|Route|Highway|Hwy|Day|Year|Season|Vol|No|Room|Level|Episode|Ep|Part|Act|Track|Exit|Floor|Unit|Pick|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December)$/;
+  const NOT_A_TEAM = /(?:^|\s)(?:Week|Game|Round|Chapter|Section|Page|Gate|Route|Highway|Hwy|Day|Year|Season|Vol|No|Room|Level|Episode|Ep|Part|Act|Track|Exit|Floor|Unit|Pick|Psalm|Verse|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sept?|Oct|Nov|Dec|January|February|March|April|June|July|August|September|October|November|December|Mon|Tue|Tues|Wed|Thu|Thur|Thurs|Fri|Sat|Sun|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)\.?$/;
   // Team nicknames, case-sensitive. Names that are also ordinary words
   // ("Bills", "Giants", "Heat") only count with their city in front.
-  const TEAMS_PLAIN = 'Bengals|Packers|Steelers|Seahawks|Buccaneers|Bucs|49ers|Niners|Cowboys|Broncos|Texans|Jaguars|Ravens|Falcons|Dolphins|' +
-    'Celtics|Lakers|Knicks|Warriors|Nuggets|Pacers|Bucks|Cavaliers|Cavs|Mavericks|Mavs|Grizzlies|Pelicans|Timberwolves|Raptors|76ers|Sixers|Clippers|Hornets|Pistons|Trail\\s+Blazers';
+  // Only names that are never ordinary words count alone.
+  const TEAMS_PLAIN = 'Bengals|Packers|Steelers|Seahawks|Buccaneers|49ers|Niners|' +
+    'Celtics|Lakers|Knicks|Timberwolves|76ers|Sixers|Cavs|Mavs|Trail\\s+Blazers';
   const TEAMS_WORDS = 'Cardinals|Bills|Panthers|Bears|Browns|Colts|Lions|Chiefs|Raiders|Chargers|Rams|Vikings|Patriots|Saints|Giants|Jets|Eagles|Titans|Commanders|' +
-    'Heat|Magic|Thunder|Kings|Nets|Jazz|Suns|Bulls|Hawks|Rockets|Wizards|Spurs';
-  const US_CITIES = 'Arizona|Buffalo|Carolina|Chicago|Cleveland|Indianapolis|Indy|Kansas\\s+City|KC|Las\\s+Vegas|Los\\s+Angeles|L\\.?A\\.?|Minnesota|New\\s+England|New\\s+Orleans|New\\s+York|N\\.?Y\\.?|Philadelphia|Philly|Detroit|Tennessee|Washington|Miami|Orlando|Oklahoma\\s+City|OKC|Sacramento|Brooklyn|Utah|Phoenix|Atlanta|Houston|San\\s+Antonio';
+    'Texans|Dolphins|Cowboys|Ravens|Falcons|Jaguars|Broncos|Bucs|' +
+    'Heat|Magic|Thunder|Kings|Nets|Jazz|Suns|Bulls|Hawks|Rockets|Wizards|Spurs|' +
+    'Warriors|Bucks|Nuggets|Raptors|Hornets|Pelicans|Grizzlies|Pistons|Clippers|Mavericks|Cavaliers|Pacers';
+  const US_CITIES = 'Arizona|Buffalo|Carolina|Chicago|Cleveland|Indianapolis|Indiana|Indy|Kansas\\s+City|KC|Las\\s+Vegas|Los\\s+Angeles|L\\.?A\\.?|Minnesota|New\\s+England|New\\s+Orleans|New\\s+York|N\\.?Y\\.?|Philadelphia|Philly|Detroit|Tennessee|Washington|Miami|Orlando|Oklahoma\\s+City|OKC|Sacramento|Brooklyn|Utah|Phoenix|Atlanta|Houston|San\\s+Antonio|' +
+    'Dallas|Baltimore|Jacksonville|Denver|Golden\\s+State|Milwaukee|Tampa\\s+Bay|Toronto|Charlotte|Memphis|Portland|Boston|Green\\s+Bay|Pittsburgh|Seattle|San\\s+Francisco|Cincinnati';
   const TEAM_G = new RegExp('\\b(?:(' + TEAMS_PLAIN + ')|(?:' + US_CITIES + ')\\s+(' + TEAMS_WORDS + ')|(' + TEAMS_WORDS + '))\\b', 'g');
+  // Two word-like nicknames with the score right between them:
+  // "Patriots 20-13 Jets", "Bears 24, Lions 20"
+  const LOOSE_DASH_RE = new RegExp('\\b(?:' + TEAMS_WORDS + ')\\s+\\d{2,3}\\s*[-–—]\\s*\\d{2,3}\\s+(?:' + TEAMS_WORDS + ')\\b');
+  const LOOSE_COMMA_RE = new RegExp('\\b(?:' + TEAMS_WORDS + ')\\s+\\d{1,3},\\s+(?:' + TEAMS_WORDS + ')\\s+\\d{1,3}\\b');
+
   // A result word that settles a game even with one team named
   const RESULT_STRONG = /\b(?:eliminat\w*|advanc(?:e|es|ed)\s+(?:to|into|past)|stun(?:s|ned)?|upsets?|clinch\w*|knock(?:ed|s)?\s+out|crush\w*|routs?|routed|thrash\w*|edge[sd]?\s+(?:out|past)|season\s+(?:is\s+)?over|lift(?:s|ed)?\s+the)\b/i;
 
@@ -266,6 +276,7 @@
     let m, ok = false;
     while ((m = SCORE_COMMA_G.exec(text))) {
       if (!NOT_A_TEAM.test(m[1]) && !NOT_A_TEAM.test(m[3])) { ok = true; break; }
+      SCORE_COMMA_G.lastIndex = m.index + 1; // "Week 16, Lions 31, Packers 17"
     }
     SCORE_COMMA_G.lastIndex = 0;
     return ok;
@@ -300,10 +311,10 @@
   // to a result. Never on the free tier.
   function usContext(text) {
     if (tier !== 'trial' && tier !== 'pro') return false;
-    if (US_LEAGUE_RE.test(text)) return true;
+    if (US_LEAGUE_RE.test(text) || US_CONF_RE.test(text)) return true;
     const t = teamsIn(text);
     // two word-like nicknames around a score: "Patriots 20-13 Jets", "Bears 24, Lions 20"
-    if (t.sure === 0) return t.loose >= 2 && hasUsScore(text);
+    if (t.sure === 0) return t.loose >= 2 && (LOOSE_DASH_RE.test(text) || LOOSE_COMMA_RE.test(text));
     if (t.sure + t.loose >= 2) return true;
     if (RESULT_STRONG.test(text)) return true;
     OUTCOME_G.lastIndex = 0;
@@ -433,11 +444,19 @@
     const maxScore = bigScores ? 199 : 15;
 
     if (bigScores) {
-      if (text.length <= 2000 && /\d,\s/.test(text)) text = text.replace(SCORE_COMMA_G, (m, t1, s1, t2, s2) => {
-        if (NOT_A_TEAM.test(t1) || NOT_A_TEAM.test(t2)) return m;
-        changed = true;
-        return t1 + ' 🛡️, ' + t2 + ' 🛡️';
-      });
+      if (text.length <= 2000 && /\d,\s/.test(text)) {
+        // manual loop: a rejected pair ("Week 16, Lions 31") must not hide the next one
+        let out = '', last = 0, m;
+        SCORE_COMMA_G.lastIndex = 0;
+        while ((m = SCORE_COMMA_G.exec(text))) {
+          if (NOT_A_TEAM.test(m[1]) || NOT_A_TEAM.test(m[3])) { SCORE_COMMA_G.lastIndex = m.index + 1; continue; }
+          out += text.slice(last, m.index) + m[1] + ' 🛡️, ' + m[3] + ' 🛡️';
+          last = SCORE_COMMA_G.lastIndex;
+          changed = true;
+        }
+        SCORE_COMMA_G.lastIndex = 0;
+        if (last) text = out + text.slice(last);
+      }
       text = text.replace(SCORE_BIG_G, (m, a, sep, b, offset, fullStr) => {
         if (parseInt(a) > maxScore || parseInt(b) > maxScore) return m;
         if (isDateLike(fullStr, m, offset)) return m;
