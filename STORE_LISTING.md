@@ -43,6 +43,9 @@ Found a spoiler that got through? Report it and we'll patch it fast.
 ## Category
 Productivity
 
+## What's new — v3.3.1
+• Fixed: after installing or updating, tabs you already had open are protected right away, no reload or browser restart needed (thanks to a user who reported it)
+
 ## What's new — v3.3.0
 • NEW: "Already paid? Restore purchase" — bought on another computer or reinstalled? Unlock with the email you paid with, no second payment
 • Paid on one computer and your browser syncs? The popup now notices right away instead of showing the trial

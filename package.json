@@ -5,7 +5,8 @@
   "main": "index.js",
   "scripts": {
     "test": "node test-detection.js && node test-license.js",
-    "test:e2e": "node tests/e2e-license.mjs",
+    "test:e2e": "node tests/e2e-license.mjs && node tests/e2e-open-tabs.mjs",
+    "test:open-tabs": "node tests/e2e-open-tabs.mjs",
     "test:vivaldi": "node tests/vivaldi-smoke.mjs"
   },
   "repository": {

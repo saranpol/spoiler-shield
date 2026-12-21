@@ -34,6 +34,7 @@ The extension stores the following data locally on your device using Chrome's bu
 
 - **Storage** — to save your on/off preference and trial status.
 - **All URLs** — to scan and hide spoilers on any website you visit. No data is sent externally.
+- **Scripting** — when Spoiler Shield is installed or updated, to start protection in tabs you already have open, so you don't need to reload them or restart the browser. It only runs Spoiler Shield's own blocker.
 
 ## Contact
 

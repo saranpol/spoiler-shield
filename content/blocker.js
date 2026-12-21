@@ -4,6 +4,13 @@
  * Toggle on/off takes effect instantly on the current page
  */
 (async () => {
+  // The service worker re-injects this script into tabs that were already open
+  // when the extension was installed or updated (otherwise they stay unprotected
+  // until reloaded — a buyer had to restart Vivaldi). A copy already running in
+  // THIS world comes from the same extension load and is still live: keep it.
+  if (window.__spoilerShield) return;
+  window.__spoilerShield = true;
+
   // --- State ---
   let enabled = true;
   let siteDisabled = false; // user paused this hostname from the popup
@@ -15,8 +22,20 @@
   // text node → the value we last wrote into it (tells our own edits from the site's)
   let written = new WeakMap();
   let originals = new Map(); // TextNode → original nodeValue
+  // Set once this copy hands the page over to the copy of a newer version
+  let stopped = false;
 
-  function isActive() { return enabled && !siteDisabled; }
+  function isActive() { return !stopped && enabled && !siteDisabled; }
+
+  // After an update the new copy runs in a NEW isolated world and can't reach
+  // this one's variables, only the shared DOM. It fires this event right before
+  // its first scan; a copy whose extension is gone (orphaned: it can no longer
+  // hear settings changes) undoes its masking and stops, so the new copy owns
+  // every mask and "off" restores the whole page. A live copy ignores it.
+  // Until then an orphan keeps protecting with its last settings.
+  document.addEventListener('spoiler-shield-handoff', () => {
+    if (!chrome.runtime?.id) stop();
+  });
 
   // --- Patterns ---
 
@@ -232,7 +251,9 @@
   }
 
   chrome.storage.onChanged.addListener((changes, area) => {
-    if (area !== 'local') return;
+    // A stopped copy must not touch the page: its unshieldAll() would strip
+    // the newer copy's blur/badges from the shared DOM
+    if (stopped || area !== 'local') return;
     let dirty = false;
     if (changes.tier) {
       tier = changes.tier.newValue;
@@ -678,6 +699,24 @@
     // (our own writes cost one extra scan that changes nothing)
     mainObserver.observe(document.documentElement, { childList: true, subtree: true, characterData: true });
   }
+
+  // Hand the page over to a newer copy (see 'spoiler-shield-handoff' above).
+  // try: a copy can be asked before it finished starting up.
+  function stop() {
+    if (stopped) return;
+    stopped = true;
+    try {
+      mainObserver.disconnect();
+      clearTimeout(scanTimer);
+      killTimers.forEach(t => clearTimeout(t));
+      restorePreview();
+      unshieldAll();
+    } catch {}
+  }
+
+  // An orphaned copy from before an update undoes its masks now; we re-mask in
+  // the same task below, so no frame shows the score in between
+  document.dispatchEvent(new CustomEvent('spoiler-shield-handoff'));
 
   // At document_start, body may not exist yet
   if (document.body) {

@@ -80,6 +80,17 @@ async function computeTierImpl() {
 // --- Install / Update ---
 
 chrome.runtime.onInstalled.addListener(async (details) => {
+  try {
+    await onInstalledImpl(details);
+  } finally {
+    // Protect tabs that were open before this install/update — even if the
+    // tier step failed. Not on 'chrome_update': restored tabs already loaded
+    // the current copy.
+    if (details.reason === 'install' || details.reason === 'update') await injectIntoOpenTabs();
+  }
+});
+
+async function onInstalledImpl(details) {
   if (details.reason === 'install') {
     // Check sync first — user may have installed before (reinstall)
     const syncData = await chrome.storage.sync.get(['installDate']);
@@ -108,7 +119,32 @@ chrome.runtime.onInstalled.addListener(async (details) => {
     }
     await computeTier();
   }
-});
+}
+
+// Chrome only runs content scripts in pages loaded AFTER an install or update.
+// Tabs already open stay unprotected (fresh install) or keep a disconnected old
+// copy that can't hear settings changes (update) until reloaded or the browser
+// restarts. Inject the current copy into them now. Tabs we can't script
+// (chrome://, the Web Store, discarded tabs) are skipped.
+async function injectIntoOpenTabs() {
+  if (!chrome.scripting) return;
+  let tabs = [];
+  try {
+    tabs = await chrome.tabs.query({});
+  } catch { return; }
+  await Promise.all(tabs.map(async (tab) => {
+    if (tab.id == null || tab.discarded) return;
+    // Web pages only (chrome://, extension pages, devtools are refused anyway)
+    if (tab.url && !/^(https?|file):/.test(tab.url)) return;
+    const target = { tabId: tab.id };
+    try {
+      // Order matters: executeScript resolves after the script has revealed the
+      // page (data-ss-ready), so the page-hiding CSS can't blank it afterwards
+      await chrome.scripting.executeScript({ target, files: ['content/blocker.js'] });
+      await chrome.scripting.insertCSS({ target, files: ['styles/blocker.css'] });
+    } catch { /* not scriptable — it picks up the new copy on its next load */ }
+  }));
+}
 
 // --- ExtPay: listen for payment ---
 

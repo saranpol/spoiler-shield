@@ -36,10 +36,18 @@ await ctx.route('https://extensionpay.com/**', (route) => {
 });
 await ctx.route('https://spoiler-test.example/**', (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8',
   body: '<html><head><title>Arsenal 3-1 Chelsea: Saka scores twice - Sports News</title></head><body><h2 id="h">Arsenal 3-1 Chelsea: Saka scores twice in derby win</h2><p>Weather today is sunny.</p></body></html>' }));
+const page = ctx.pages()[0];
+// A sports page is already open when the extension gets installed
+await page.goto('https://spoiler-test.example/', { waitUntil: 'domcontentloaded' });
+const openedBefore = await page.evaluate(() => document.getElementById('h').textContent.includes('3-1'));
 const cdp = await browser.newBrowserCDPSession();
 const { id } = await cdp.send('Extensions.loadUnpacked', { path: ROOT });
 console.log(`Vivaldi ${version} · extension ${id}`);
-const page = ctx.pages()[0];
+await step('tab opened BEFORE install is protected without reload or restart', async () => {
+  assert(openedBefore, 'setup: score should be visible before install');
+  assert(await waitFor(() => page.evaluate(() => !document.getElementById('h').textContent.includes('3-1'))), 'score still visible in the already-open tab');
+  assert(await waitFor(() => page.evaluate(() => !document.title.includes('3-1'))), 'tab title still shows the score');
+});
 // page.screenshot() hangs in Vivaldi; take it over CDP, give up after 8 s
 const pageCdp = await ctx.newCDPSession(page);
 async function shot(name) {
