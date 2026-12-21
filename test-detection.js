@@ -430,9 +430,9 @@ test('NBA: "Celtics beat Lakers 112-104" (no league word) → score hidden', () 
 test('NBA: "Lakers 112, Celtics 104" → both numbers hidden', () => {
   assertFullAndHidden('Lakers 112, Celtics 104', ['112', '104']);
 });
-knownIssue('NBA: "Warriors top Suns 121-115"',
-  'both nicknames are ordinary words and the score is not between them; "Golden State Warriors top Phoenix Suns 121-115" or any "NBA" term is caught',
-  () => assertFullAndHidden('Warriors top Suns 121-115', ['121', '115']));
+test('NBA: "Warriors top Suns 121-115" → score hidden', () => {
+  assertFullAndHidden('Warriors top Suns 121-115', ['121', '115']);
+});
 test('NBA with cities: "Golden State Warriors top Phoenix Suns 121-115" → score hidden', () => {
   assertFullAndHidden('Golden State Warriors top Phoenix Suns 121-115', ['121', '115']);
 });
@@ -483,6 +483,11 @@ for (const t of [
   'Ravens and Eagles: birds of prey win conservation award',
   'Dolphins and Pelicans: coastal wildlife wins new protection',
   'Texans and Cowboys celebrate rodeo season wins',
+  'Miami Heat Wave Crushes Temperature Records',
+  'Orlando Magic Kingdom Crowds Crush Park Records',
+  'Utah Jazz Festival Clinches Record Attendance',
+  'Oklahoma City Thunder Storms Knock Out Power Across the Metro',
+  'New York Giants of Finance Upset by Rate Cut',
 ]) {
   test(`Not sports: "${t}" → text kept`, () => { setTier('trial'); assertNotFull(t); });
 }
@@ -516,6 +521,15 @@ test('Asian football: "AFC Champions League attendance 45-50 thousand" → numbe
   const m = maskHeadline('AFC Champions League attendance 45-50 thousand');
   assert(m.includes('45-50'), `masked: "${m}"`);
 });
+for (const [t, hidden] of [
+  ['Chiefs vs Bills 27-24 highlights', ['27', '24']],
+  ['Chiefs defeat Bills, 27–24', ['27', '24']],
+  ['Cowboys lose to Eagles 34-6', ['34']],
+  ['Chiefs edge Bills 27-24', ['27', '24']],
+  ['Rams edge past Saints 20-17', ['20', '17']],
+]) {
+  test(`Two word-like names linked to a score: "${t}" → score hidden`, () => assertFullAndHidden(t, hidden));
+}
 test('City makes a word-name a team: "Dallas Cowboys stun Philadelphia Eagles 27-24" → score hidden', () => {
   assertFullAndHidden('Dallas Cowboys stun Philadelphia Eagles 27-24', ['27', '24', 'stun']);
 });

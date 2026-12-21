@@ -241,10 +241,13 @@
     'Warriors|Bucks|Nuggets|Raptors|Hornets|Pelicans|Grizzlies|Pistons|Clippers|Mavericks|Cavaliers|Pacers';
   const US_CITIES = 'Arizona|Buffalo|Carolina|Chicago|Cleveland|Indianapolis|Indiana|Indy|Kansas\\s+City|KC|Las\\s+Vegas|Los\\s+Angeles|L\\.?A\\.?|Minnesota|New\\s+England|New\\s+Orleans|New\\s+York|N\\.?Y\\.?|Philadelphia|Philly|Detroit|Tennessee|Washington|Miami|Orlando|Oklahoma\\s+City|OKC|Sacramento|Brooklyn|Utah|Phoenix|Atlanta|Houston|San\\s+Antonio|' +
     'Dallas|Baltimore|Jacksonville|Denver|Golden\\s+State|Milwaukee|Tampa\\s+Bay|Toronto|Charlotte|Memphis|Portland|Boston|Green\\s+Bay|Pittsburgh|Seattle|San\\s+Francisco|Cincinnati';
-  const TEAM_G = new RegExp('\\b(?:(' + TEAMS_PLAIN + ')|(?:' + US_CITIES + ')\\s+(' + TEAMS_WORDS + ')|(' + TEAMS_WORDS + '))\\b', 'g');
+  // "Miami Heat Wave", "Orlando Magic Kingdom", "Giants of Finance" are not teams
+  const TEAM_G = new RegExp('\\b(?:(' + TEAMS_PLAIN + ')|(?:' + US_CITIES + ')\\s+(' + TEAMS_WORDS + ')|(' + TEAMS_WORDS + '))\\b(?!\\s+(?:Wave|Waves|Storms?|Kingdom|Festival|Advisory|Warning|Watch|Index|of)\\b)', 'g');
   // Two word-like nicknames with the score right between them:
   // "Patriots 20-13 Jets", "Bears 24, Lions 20"
   const LOOSE_DASH_RE = new RegExp('\\b(?:' + TEAMS_WORDS + ')\\s+\\d{2,3}\\s*[-–—]\\s*\\d{2,3}\\s+(?:' + TEAMS_WORDS + ')\\b');
+  // "Chiefs vs Bills 27-24", "Chiefs defeat Bills, 27–24", "Cowboys lose to Eagles 34-6"
+  const LOOSE_LINK_RE = new RegExp('\\b(?:' + TEAMS_WORDS + ')\\s+(?:vs?\\.?|beat|beats|defeat\\w*|tops?|topped|edge[sd]?(?:\\s+(?:out|past))?|(?:lose|loses|lost|fall|falls|fell)\\s+to)\\s+(?:' + TEAMS_WORDS + ')\\b[^0-9]{0,15}\\d{1,3}\\s*[-–—]\\s*\\d{1,3}\\b');
   const LOOSE_COMMA_RE = new RegExp('\\b(?:' + TEAMS_WORDS + ')\\s+\\d{1,3},\\s+(?:' + TEAMS_WORDS + ')\\s+\\d{1,3}\\b');
 
   // A result word that settles a game even with one team named
@@ -314,7 +317,7 @@
     if (US_LEAGUE_RE.test(text) || US_CONF_RE.test(text)) return true;
     const t = teamsIn(text);
     // two word-like nicknames around a score: "Patriots 20-13 Jets", "Bears 24, Lions 20"
-    if (t.sure === 0) return t.loose >= 2 && (LOOSE_DASH_RE.test(text) || LOOSE_COMMA_RE.test(text));
+    if (t.sure === 0) return t.loose >= 2 && (LOOSE_DASH_RE.test(text) || LOOSE_COMMA_RE.test(text) || LOOSE_LINK_RE.test(text));
     if (t.sure + t.loose >= 2) return true;
     if (RESULT_STRONG.test(text)) return true;
     OUTCOME_G.lastIndex = 0;
