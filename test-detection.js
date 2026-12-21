@@ -95,6 +95,7 @@ const lib = new Function(`
   ${hasRealScoreSrc}
 
   let originals = new Map();
+  let written = new WeakMap();
 
   ${shieldTextNodeSrc}
 
@@ -109,6 +110,7 @@ const lib = new Function(`
   // enables the extra masking rules (team-digit pairs, hype words, emojis...).
   function maskText(text, { inSportsContainer = false } = {}) {
     originals = new Map();
+    written = new WeakMap();
     const node = {
       nodeValue: text,
       parentElement: inSportsContainer ? { closest: () => true } : null,

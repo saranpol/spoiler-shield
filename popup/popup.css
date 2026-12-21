@@ -441,6 +441,7 @@ kbd {
 .restore-btn:hover { color: #111827; }
 .restore-hint {
   margin: 4px 0 0;
+  text-wrap: balance;
   font-size: 11px;
   line-height: 1.4;
   color: #6b7280;

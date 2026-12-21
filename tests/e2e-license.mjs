@@ -40,16 +40,20 @@ async function routeExtPay(context) {
     }
     if (p.endsWith('/reactivate-from-email')) {
       // ExtensionPay's real success page posts this message (verified in its JS bundle)
-      return route.fulfill({ status: 200, contentType: 'text/html',
+      return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8',
         body: '<h1>Success!</h1><script>window.postMessage("extpay-fetch-user","*")</script>' });
     }
     opened.push(p.split('/').pop() + (key ? '?' + key : ''));
     const page = server.paidKeys.has(key) && p.endsWith('/choose-plan') ? 'STRIPE BILLING — All caught up' : p.split('/').pop();
-    return route.fulfill({ status: 200, contentType: 'text/html', body: `<h1>${page}</h1>` });
+    return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: `<h1>${page}</h1>` });
   });
-  await context.route('https://spoiler-test.example/**', (route) => route.fulfill({
-    status: 200, contentType: 'text/html',
-    body: '<html><body><h2 id="h">Arsenal 3-1 Chelsea: Saka scores twice in derby win</h2><p>Weather today is sunny.</p></body></html>',
+  await context.route('https://spoiler-test.example/restore', (route) => route.fulfill({
+    status: 200, contentType: 'text/html; charset=utf-8',
+    body: '<html><body><ul><li id="li">HUGE win: Patriots 27-20 Jets <b>🔥</b></li></ul><p>Weather today is sunny.</p></body></html>',
+  }));
+  await context.route('https://spoiler-test.example/', (route) => route.fulfill({
+    status: 200, contentType: 'text/html; charset=utf-8',
+    body: '<html><head><title>Arsenal 3-1 Chelsea: Saka scores twice - Sports News</title></head><body><h2 id="h">Arsenal 3-1 Chelsea: Saka scores twice in derby win</h2><p>Weather today is sunny.</p></body></html>',
   }));
 }
 
@@ -164,14 +168,16 @@ await step('unauthorised: unpaid key + forged re-check message stays locked (Tri
   await page.screenshot({ path: path.join(OUT, '5-expired-locked-with-restore.png') });
   opened.length = 0;
   await page.click('#upgradeBtn');
-  assert(await waitFor(async () => opened.some((o) => o.startsWith('choose-plan'))), 'upgrade did not open choose-plan; opened=' + JSON.stringify(opened) + ' pages=' + JSON.stringify(context.pages().map((p) => p.url())) + ' btnDisabled=' + (await page.evaluate(() => document.getElementById('upgradeBtn').disabled)));
+  assert(await waitFor(async () => context.pages().some((p) => p.url().includes('/choose-plan?api_key=key-stranger'))), 'upgrade did not open the payment page; pages=' + JSON.stringify(context.pages().map((p) => p.url())));
   await page.close();
   for (const pg of context.pages()) if (pg.url().includes('extensionpay.com')) await pg.close();
 });
 
 await step('trial-ended page shows "Restore your purchase" and opens the login page', async () => {
   const page = await context.newPage();
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.goto(`chrome-extension://${id}/onboarding/expired.html`);
+  await page.waitForTimeout(2500); // let the reveal animation finish before the screenshot
   assert(await page.isVisible('#restoreBtn'), 'no restore on expired page');
   await page.screenshot({ path: path.join(OUT, '6-expired-page.png'), fullPage: true });
   const winPromise = context.waitForEvent('page');
@@ -191,6 +197,40 @@ await step('spoiler blocking still works for a Pro user (score headline masked, 
   assert(masked, 'score "3-1" still visible: ' + (await page.evaluate(() => document.body.innerText)));
   assert(normal, 'normal text was altered');
   await page.close();
+});
+
+await step('issue #1: tab title masked, and a title the site rewrites after masking gets masked again', async () => {
+  await setState(sw, { installDate: Date.now() - 40 * DAY, proUnlockedAt: Date.now() - DAY, extensionpay_api_key: 'key-paid-buyer' }, { tier: 'pro', enabled: true });
+  const page = await context.newPage();
+  await page.goto('https://spoiler-test.example/');
+  assert(await waitFor(() => page.evaluate(() => !document.title.includes('3-1'))), 'tab title still shows the score: ' + (await page.title()));
+  // YouTube-style in-place re-render of an element we already masked
+  await page.evaluate(() => { document.getElementById('h').textContent = 'Roma-Juventus 3-3 | Classic Highlights Serie A'; });
+  assert(await waitFor(() => page.evaluate(() => !document.getElementById('h').textContent.includes('3-3'))), 'rewritten title not re-masked: ' + (await page.evaluate(() => document.getElementById('h').textContent)));
+  // SPA-style title change
+  await page.evaluate(() => { document.title = 'Roma-Juventus 3-3 | Classic Highlights - YouTube'; });
+  assert(await waitFor(() => page.evaluate(() => !document.title.includes('3-3'))), 'new tab title not masked: ' + (await page.title()));
+  await page.screenshot({ path: path.join(OUT, '8-rewritten-title-remasked.png') });
+  // turning protection off restores the real title
+  await sw.evaluate(() => chrome.storage.local.set({ enabled: false }));
+  assert(await waitFor(() => page.evaluate(() => document.title.includes('3-3'))), 'title not restored when protection is turned off: ' + (await page.title()));
+  await sw.evaluate(() => chrome.storage.local.set({ enabled: true }));
+  await page.close();
+});
+
+await step('turning protection off restores the exact original text (re-checks must not overwrite it)', async () => {
+  await setState(sw, { installDate: Date.now() - 40 * DAY, proUnlockedAt: Date.now() - DAY, extensionpay_api_key: 'key-paid-buyer' }, { tier: 'pro', enabled: true });
+  const page = await context.newPage();
+  await page.goto('https://spoiler-test.example/restore');
+  const orig = 'HUGE win: Patriots 27-20 Jets 🔥';
+  assert(await waitFor(() => page.evaluate((o) => document.getElementById('li').textContent !== o, orig)), 'nothing masked');
+  await page.waitForTimeout(1500); // several scans run over the masked element
+  await sw.evaluate(() => chrome.storage.local.set({ enabled: false }));
+  const ok = await waitFor(() => page.evaluate((o) => document.getElementById('li').textContent === o, orig));
+  const got = await page.evaluate(() => document.getElementById('li').textContent);
+  await sw.evaluate(() => chrome.storage.local.set({ enabled: true }));
+  await page.close();
+  assert(ok, 'restored to "' + got + '"');
 });
 
 await step('trial expired + unpaid: blocking is OFF (paywall behaviour unchanged)', async () => {
